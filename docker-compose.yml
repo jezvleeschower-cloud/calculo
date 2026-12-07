@@ -1,0 +1,36 @@
+# Producción mínima: API + PostgreSQL/PostGIS con volúmenes persistentes.
+#   cp .env.example .env   (y edita SECRET_KEY, POSTGRES_PASSWORD, OPENTOPOGRAPHY_API_KEY...)
+#   docker compose up -d --build
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: runoff
+      POSTGRES_USER: runoff
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runoff -d runoff"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://runoff:${POSTGRES_PASSWORD}@db:5432/runoff
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storage:
